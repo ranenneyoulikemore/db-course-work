@@ -6,9 +6,9 @@
   "directories": {
     "doc": "docs"
   },
-  "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
-  },
+"scripts": {
+  "test": "node --env-file=.env.test --test \"test/**/*.test.js\""
+},
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ranenneyoulikemore/db-course-work.git"
