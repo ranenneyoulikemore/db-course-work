@@ -166,3 +166,22 @@ test("паралельні скасування: успішне лише одн�
   assert.equal(await stockOf(bookA.book_id), 5);
   assert.equal(await stockOf(bookB.book_id), 1);
 });
+test("відкат: збій при поверненні книги скасовує і статус, і попередні зміни", async () => {
+  await prisma.book.update({
+    where: { book_id: bookB.book_id },
+    data: { stock_quantity: 32767 },
+  });
+
+  await assert.rejects(
+    updateOrderStatus({
+      orderId: order.order_id,
+      newStatus: "Cancelled",
+      expectedVersion: order.version,
+    }),
+  );
+
+  const fresh = await prisma.orders.findUnique({ where: { order_id: order.order_id } });
+  assert.equal(fresh.status, "Pending");          
+  assert.equal(fresh.version, order.version);     
+  assert.equal(await stockOf(bookA.book_id), 3);  
+});
