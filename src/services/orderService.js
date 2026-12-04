@@ -14,11 +14,13 @@ export async function createOrder({ customerId, shippingAddressId, items }) {
 
   try {
     const orderId = await prisma.$transaction(async (tx) => {
-      const customer = await tx.customer.findFirst({
-        where: { customer_id: customerId, deleted_at: null },
-        select: { customer_id: true },
-      });
-      if (!customer) {
+      const customers = await tx.$queryRaw`
+        SELECT customer_id
+          FROM customer
+         WHERE customer_id = ${customerId}
+           AND deleted_at IS NULL
+           FOR SHARE`;
+      if (customers.length === 0) {
         throw new NotFoundError("Клієнта не знайдено або його видалено", { customerId });
       }
 
