@@ -29,4 +29,23 @@
 
 ## Учасник 2:
 
-## Учасник 3:
+## Учасник 3: <Голубков Вадим>
+
+### Проєктування
+- Проєктування схеми БД: 13 таблиць, обмеження, індекси (`schema.sql`)
+
+### Сценарії та запити
+- Створення: `addBook` (`src/services/bookCatalogService.js`, `src/validators/bookCatalogValidator.js`). Додавання книги до каталогу разом із видавцем, авторами та категоріями в одній транзакції
+- Оновлення: `updateOrderItems` (`src/services/orderEditService.js`, `src/validators/orderEditValidator.js`). Редагування позицій і адреси замовлення у статусі `Pending` із песимістичним блокуванням (`SELECT ... FOR UPDATE`), перерахунком залишків та оновленням `version`
+- Видалення: `deleteAddress` (`src/services/addressDeletionService.js`, `src/validators/addressDeletionValidator.js`). Жорстке видалення адреси з перевіркою `ON DELETE RESTRICT` для замовлень та `ON DELETE SET NULL` для клієнтів
+- Прості запити: `getBookReviews`, `getBooksByPublisher` (`src/services/catalogQueryService.js`)
+- Аналітика: `getPublisherSalesReport` (`src/services/publisherAnalyticsService.js`)
+
+### Тести
+- Інтеграційні (`test/integration/`): `addBook.test.js`, `updateOrderItems.test.js`, `deleteAddress.test.js`, `catalogQueries.test.js`, `publisherAnalytics.test.js`
+- Модульні (`test/unit/`): `bookCatalogValidator.test.js`, `orderEditValidator.test.js`, `addressDeletionValidator.test.js`
+
+### Документація
+- ER-діаграма `docs/erd.png`
+- `docs/queries.md`: розділ учасника 3
+- `README.md`: інформація про учасника 3
