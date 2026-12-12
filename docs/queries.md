@@ -138,3 +138,81 @@ SELECT customer_id, first_name, last_name, order_count,
 ## Учасник 2
 
 ## Учасник 3
+
+Файли: `src/services/catalogQueryService.js`, `src/services/publisherAnalyticsService.js`. Тести: `test/integration/catalogQueries.test.js`, `test/integration/publisherAnalytics.test.js`.
+
+### Прості запити
+
+#### Відгуки на книгу (`getBookReviews`)
+
+JOIN відгуків із позиціями замовлень, замовленнями та клієнтами, фільтр за мінімальною оцінкою `minRating`, сортування за датою (найновіші першими), пагінація.
+
+```sql
+SELECT r.review_id, r.rating, r.comment, r.review_date,
+       c.customer_id, c.first_name, c.last_name
+  FROM review r
+  JOIN order_item oi ON oi.order_item_id = r.order_item_id
+  JOIN orders o      ON o.order_id = oi.order_id
+  JOIN customer c    ON c.customer_id = o.customer_id
+ WHERE oi.book_id = :bookId
+   AND r.rating >= :minRating
+ ORDER BY r.review_date DESC, r.review_id DESC
+ LIMIT :pageSize OFFSET :offset;
+```
+
+Додатковий ключ сортування `review_id` гарантує стабільний порядок між сторінками. Окремий `COUNT(*)` з тими самими умовами повертає `total` і `totalPages`.
+
+#### Книги видавця (`getBooksByPublisher`)
+
+JOIN книг із видавцем та його країною, опціональний фільтр за наявністю на складі (`inStockOnly`), сортування за білим списком (`price_asc`, `price_desc`, `year_desc`), пагінація.
+
+```sql
+SELECT b.book_id, b.isbn, b.title, b.publication_year, b.price, b.stock_quantity,
+       p.name_publisher, c.name_country
+  FROM book b
+  JOIN publisher p ON p.publisher_id = b.publisher_id
+  LEFT JOIN country c ON c.country_id = p.country_id
+ WHERE b.publisher_id = :publisherId
+   AND b.stock_quantity > 0
+ ORDER BY b.price ASC, b.book_id ASC
+ LIMIT :pageSize OFFSET :offset;
+```
+
+Параметр сортування перевіряється за білим списком, тому передати довільний SQL у `ORDER BY` неможливо.
+
+### Аналітичні запити
+
+#### Запит 1: Продажі та виручка за видавництвами
+
+**Бізнес-питання:** скільки замовлень, проданих примірників і яку виручку приносить кожне видавництво?
+
+**Функція:** `getPublisherSalesReport({ minRevenue })`
+
+```sql
+SELECT p.publisher_id,
+       p.name_publisher,
+       COUNT(DISTINCT o.order_id)::int                 AS orders_count,
+       SUM(oi.quantity)::int                           AS books_sold,
+       SUM(oi.quantity * oi.price_at_purchase)::float8 AS total_revenue
+  FROM publisher p
+  JOIN book b        ON b.publisher_id = p.publisher_id
+  JOIN order_item oi ON oi.book_id = b.book_id
+  JOIN orders o      ON o.order_id = oi.order_id
+ WHERE o.status = 'Delivered'
+ GROUP BY p.publisher_id, p.name_publisher
+HAVING SUM(oi.quantity * oi.price_at_purchase) >= :minRevenue
+ ORDER BY total_revenue DESC, p.publisher_id ASC;
+```
+
+**Пояснення:**
+- JOIN чотирьох таблиць: `publisher` → `book` → `order_item` → `orders`.
+- Враховуються лише доставлені замовлення (`Delivered`), скасовані й необроблені не спотворюють виручку.
+- Виручка рахується за `price_at_purchase`, щоб подальші зміни цін у каталозі не змінювали історичний звіт.
+- `GROUP BY` групує продажі за видавництвом, `HAVING` відсікає видавництва з виручкою нижче `minRevenue`.
+
+**Приклад виводу** (тестовий набір даних):
+
+| publisher_id | name_publisher | orders_count | books_sold | total_revenue |
+|---|---|---|---|---|
+| 1 | TopPub | 1 | 3 | 600 |
+| 2 | SmallPub | 1 | 1 | 100 |
