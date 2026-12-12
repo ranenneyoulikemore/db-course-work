@@ -1,0 +1,32 @@
+# Внески команди
+
+## Учасник 1: <Дрига Олександра>
+
+### Інфраструктура
+- Налаштування репозиторію та спільного середовища: `.gitignore`, `.env.example`, `.env.test.example`, скрипти в `package.json`
+- Prisma: `prisma/schema.prisma`, початкова міграція `prisma/migrations/0_init/migration.sql`, конфіг `prisma7.config.ts`, підключення до БД `src/db/prisma.js`
+- Проєктування схеми БД: 13 таблиць, обмеження, індекси (`schema.sql`)
+- Docker: `docker-compose.yml` (PostgreSQL, pgAdmin, застосунок), `Dockerfile`, `.dockerignore`, `scripts/docker-run.js`
+- Спільні класи помилок: `src/errors.js`
+
+### Сценарії та запити
+- Створення: `createOrder` (`src/services/orderService.js`, `src/validators/orderValidator.js`). Замовлення з позиціями та списанням запасів в одній транзакції
+- Оновлення: `updateOrderStatus` (`src/services/orderStatusService.js`, `src/validators/orderStatusValidator.js`). Оптимістичне блокування за `version`, повернення запасів при скасуванні
+- Видалення:
+  - `deleteCustomer` і `listActiveCustomers` (`src/services/customerDeletionService.js`). Soft delete з очищенням пов'язаних даних
+  - `deleteCancelledOrder` (`src/services/orderDeletionService.js`). Hard delete з каскадом
+- Прості запити: `searchCustomers`, `listOrdersByStatus` (`src/services/simpleQueryService.js`)
+- Аналітика: `getMonthlyRevenueByCategory`, `getCustomerSpendingTiers` (`src/services/analyticsService.js`)
+
+### Тести
+- Інтеграційні (`test/integration/`): `createOrder.test.js`, `updateOrderStatus.test.js`, `deleteCustomer.test.js`, `deleteOrder.test.js`, `simpleQueries.test.js`, `analytics.test.js`
+- Модульні (`test/unit/`): `orderValidator.test.js`, `orderStatusValidator.test.js`
+
+### Документація
+- `README.md`: основний документ проєкту
+- `docs/schema.md` та ER-діаграма `docs/erd.png`
+- `docs/queries.md`: розділ учасника 1
+
+## Учасник 2:
+
+## Учасник 3:

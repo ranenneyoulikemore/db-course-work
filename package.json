@@ -7,7 +7,13 @@
     "doc": "docs"
   },
 "scripts": {
-  "test": "node --env-file=.env.test --test --test-concurrency=1 \"test/**/*.test.js\""
+  "test": "node --env-file=.env.test --test --test-concurrency=1 \"test/**/*.test.js\"",
+  "test:unit": "node --test \"test/unit/*.test.js\"",
+  "test:integration": "node --env-file=.env.test --test --test-concurrency=1 \"test/integration/*.test.js\"",
+  "db:generate": "prisma generate --config prisma7.config.ts",
+  "db:migrate": "prisma migrate deploy --config prisma7.config.ts",
+  "db:migrate:test": "node --env-file=.env.test node_modules/prisma/build/index.js migrate deploy --config prisma7.config.ts",
+  "docker:test": "docker compose build app && docker compose run --rm app"
 },
   "repository": {
     "type": "git",
