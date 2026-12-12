@@ -27,6 +27,23 @@
 - `docs/schema.md` та ER-діаграма `docs/erd.png`
 - `docs/queries.md`: розділ учасника 1
 
-## Учасник 2:
+## Учасник 2: <Ретізник Аліна>
+
+### Проєктування схеми БД
+- Проєктування схеми БД: 13 таблиць, обмеження, індекси (`schema.sql`)
+
+### Сценарії та запити
+- Створення: `registerCustomer` (`src/services/customerService.js`, `src/validators/customerValidator.js`). Місто (знайти або створити), адреса й клієнт в одній транзакції; відкат при дублікаті email чи телефону
+- Оновлення: `updateBook` (`src/services/bookService.js`, `src/validators/bookValidator.js`). Оптимістичне блокування за `version`, синхронізація авторів і категорій
+- Видалення: `deleteBook` (`src/services/bookDeletionService.js`). Hard delete з `FOR UPDATE`, каскад для `book_author` і `book_category`, заборона для книг, що є в замовленнях
+- Прості запити: `searchBooks`, `getBooksByCategory` (`src/services/bookQueries.js`)
+- Аналітика: `getTopBooksByCategory` (`src/services/bookAnalytics.js`)
+
+### Тести
+- Інтеграційні (`test/integration/`): `registerCustomer.test.js`, `updateBook.test.js`, `deleteBook.test.js`, `bookQueries.test.js`, `bookAnalytics.test.js`
+- Модульні (`test/unit/`): `customerValidator.test.js`, `bookValidator.test.js`
+
+### Документація
+- `docs/queries.md`: розділ учасника 2
 
 ## Учасник 3:

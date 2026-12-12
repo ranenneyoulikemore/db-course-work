@@ -7,7 +7,7 @@ Backend-застосунок для інтернет-магазину книг: 
 | Учасник | Сценарії |
 |---|---|
 | Учасник 1: Дрига Олександра | Prisma і схема БД, Docker, замовлення, статуси замовлень, видалення клієнта й замовлення, запити за клієнтами та замовленнями, аналітика доходу й клієнтів |
-| Учасник 2: | |
+| Учасник 2: Ретізник Аліна | Проєктування схеми БД, реєстрація клієнта з адресою, редагування й видалення книги, пошук книг і книги категорії, аналітика топ-книг за категоріями |
 | Учасник 3: | |
 
 Детальний розподіл у [CONTRIBUTIONS.md](CONTRIBUTIONS.md).
@@ -160,6 +160,43 @@ await getMonthlyRevenueByCategory({
   minRevenue: 100,
 });
 await getCustomerSpendingTiers({ minTotalSpent: 50 });
+```
+
+**Реєстрація клієнта з адресою** (транзакція: місто, адреса, клієнт):
+
+```js
+import { registerCustomer } from "./src/services/customerService.js";
+
+const customer = await registerCustomer({
+  firstName: "Olena",
+  lastName: "Koval",
+  email: "olena@example.com",
+  phone: "+380501112233",
+  address: { city: "Kyiv", street: "Khreshchatyk", building: "1", apartment: "5" },
+});
+```
+
+Якщо email або телефон уже зайняті, кидається `CONFLICT`, а нове місто й адреса скасовуються.
+
+**Редагування й видалення книги:**
+
+```js
+import { updateBook } from "./src/services/bookService.js";
+import { deleteBook } from "./src/services/bookDeletionService.js";
+
+await updateBook({ bookId: 1, expectedVersion: 1, price: 199.5, authorIds: [1, 2], categoryIds: [1] });
+await deleteBook({ bookId: 7 });   // CONFLICT, якщо книга є в замовленнях
+```
+
+**Пошук книг і звіт:**
+
+```js
+import { searchBooks, getBooksByCategory } from "./src/services/bookQueries.js";
+import { getTopBooksByCategory } from "./src/services/bookAnalytics.js";
+
+await searchBooks({ query: "sql", page: 1, pageSize: 20 });
+await getBooksByCategory({ categoryId: 1 });
+await getTopBooksByCategory({ limit: 3 });
 ```
 
 Опис запитів: [docs/queries.md](docs/queries.md). Опис схеми: [docs/schema.md](docs/schema.md).

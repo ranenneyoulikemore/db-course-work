@@ -135,6 +135,89 @@ SELECT customer_id, first_name, last_name, order_count,
 | 1 | Ann | 1 | 50.00 | 50.00 | 0 | Occasional | 2 | 26.3 |
 | 3 | Carol | 1 | 20.00 | 20.00 | 0 | Occasional | 3 | 10.5 |
 
-## Учасник 2
+## Учасник 2 
+
+Файли: `src/services/bookQueries.js`, `src/services/bookAnalytics.js`. Тести: `test/integration/bookQueries.test.js`, `test/integration/bookAnalytics.test.js`.
+
+### Прості запити
+
+#### Пошук книг за назвою (`searchBooks`)
+
+Пошук за частиною назви без урахування регістру, сортування за назвою, пагінація. Символи `%` і `_` у рядку пошуку екрануються й шукаються як звичайний текст. Prisma виконує ці дії двома запитами (книги, потім видавці), нижче еквівалентний SQL.
+
+```sql
+SELECT b.*, p.name_publisher
+  FROM book b
+  JOIN publisher p ON p.publisher_id = b.publisher_id
+ WHERE b.title ILIKE '%' || :text || '%'
+ ORDER BY b.title ASC, b.book_id ASC
+ LIMIT :pageSize OFFSET :offset;
+```
+
+Ключ сортування `book_id` робить порядок стабільним між сторінками.
+
+#### Книги категорії (`getBooksByCategory`)
+
+Книги однієї категорії від найдорожчої, пагінація. Спершу перевіряється, що категорія існує (інакше `NOT_FOUND`).
+
+```sql
+SELECT b.*
+  FROM book b
+  JOIN book_category bc ON bc.book_id = b.book_id
+ WHERE bc.category_id = :categoryId
+ ORDER BY b.price DESC, b.book_id ASC
+ LIMIT :pageSize OFFSET :offset;
+```
+
+### Аналітичний запит
+
+#### Запит 3: Топ книг за виручкою в кожній категорії
+
+**Бізнес-питання:** які книги приносять найбільше виручки в кожній категорії і яку частку категорії вони становлять?
+
+**Функція:** `getTopBooksByCategory({ limit })`, за замовчуванням `limit = 3`.
+
+```sql
+WITH book_sales AS (
+  SELECT c.category_id, c.name_category, b.book_id, b.title,
+         SUM(oi.quantity)                        AS units_sold,
+         SUM(oi.quantity * oi.price_at_purchase) AS revenue
+    FROM category c
+    JOIN book_category bc ON bc.category_id = c.category_id
+    JOIN book b           ON b.book_id = bc.book_id
+    JOIN order_item oi    ON oi.book_id = b.book_id
+    JOIN orders o         ON o.order_id = oi.order_id
+   WHERE o.status <> 'Cancelled'
+   GROUP BY c.category_id, c.name_category, b.book_id, b.title
+),
+ranked AS (
+  SELECT *,
+         ROW_NUMBER() OVER (PARTITION BY category_id ORDER BY revenue DESC, book_id) AS position,
+         SUM(revenue) OVER (PARTITION BY category_id)                                AS category_revenue
+    FROM book_sales
+)
+SELECT name_category AS category, position, book_id, title, units_sold,
+       revenue,
+       ROUND(100 * revenue / NULLIF(category_revenue, 0), 1) AS category_share_percent
+  FROM ranked
+ WHERE position <= :limit
+ ORDER BY category, position;
+```
+
+**Пояснення:**
+- JOIN п'яти таблиць: `category` → `book_category` → `book` → `order_item` → `orders`.
+- Перший CTE `book_sales` рахує продані одиниці та виручку на кожну пару категорія-книга. Скасовані замовлення не враховуються.
+- Виручка береться з `price_at_purchase`, тому зміна ціни книги не спотворює історію.
+- Другий CTE `ranked` додає віконні функції: `ROW_NUMBER() OVER (PARTITION BY category_id ...)` дає місце книги в категорії, `SUM(revenue) OVER (PARTITION BY category_id)` дає виручку всієї категорії.
+- Зовнішній запит залишає перші `limit` книг кожної категорії й рахує частку книги в категорії. `NULLIF` захищає від ділення на нуль.
+- Книга з кількох категорій потрапляє в рейтинг кожної з них.
+- `limit` передається параметром (`$queryRaw` з шаблонним рядком), тому SQL-ін'єкція неможлива.
+
+**Приклад виводу** (тестовий набір: книга B продана 3 рази, книга A один раз):
+
+| category | position | book_id | title | units_sold | revenue | category_share_percent |
+|---|---|---|---|---|---|---|
+| IT | 1 | 2 | B | 3 | 300.00 | 75 |
+| IT | 2 | 1 | A | 1 | 100.00 | 25 |
 
 ## Учасник 3
