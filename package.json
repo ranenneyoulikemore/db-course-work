@@ -7,6 +7,7 @@
     "doc": "docs"
   },
 "scripts": {
+  "start": "node src/server.js",
   "test": "node --env-file=.env.test --test --test-concurrency=1 \"test/**/*.test.js\"",
   "test:unit": "node --test \"test/unit/*.test.js\"",
   "test:integration": "node --env-file=.env.test --test --test-concurrency=1 \"test/integration/*.test.js\"",
