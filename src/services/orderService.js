@@ -37,35 +37,45 @@ export async function createOrder({ customerId, shippingAddressId, items }) {
         select: { order_id: true },
       });
 
-      for (const { bookId, quantity } of sorted) {
-        const updated = await tx.$queryRaw`
-          UPDATE book
-             SET stock_quantity = stock_quantity - ${quantity}::int,
-                 version = version + 1
-           WHERE book_id = ${bookId}
-             AND stock_quantity >= ${quantity}::int
-          RETURNING price`;
+       const bookIds = sorted.map((i) => i.bookId);
+      const quantities = sorted.map((i) => i.quantity);
 
-        if (updated.length === 0) {
-          const book = await tx.book.findUnique({
-            where: { book_id: bookId },
-            select: { stock_quantity: true },
-          });
-          if (!book) throw new NotFoundError("Книгу не знайдено", { bookId });
-          throw new InsufficientStockError("Недостатньо книг на складі", {
-            bookId, requested: quantity, available: book.stock_quantity,
-          });
-        }
+      const locked = await tx.$queryRaw`
+        SELECT book_id, stock_quantity
+          FROM book
+         WHERE book_id = ANY(${bookIds}::int[])
+         ORDER BY book_id
+           FOR UPDATE`;
 
-        await tx.order_item.create({
-          data: {
-            order_id: order.order_id,
-            book_id: bookId,
-            quantity,
-            price_at_purchase: updated[0].price, 
-          },
+      const updated = await tx.$queryRaw`
+        UPDATE book AS b
+           SET stock_quantity = b.stock_quantity - i.quantity,
+               version = b.version + 1
+          FROM unnest(${bookIds}::int[], ${quantities}::int[]) AS i(book_id, quantity)
+         WHERE b.book_id = i.book_id
+           AND b.stock_quantity >= i.quantity
+        RETURNING b.book_id, b.price`;
+
+      if (updated.length !== sorted.length) {
+        const done = new Set(updated.map((b) => b.book_id));
+        const { bookId, quantity } = sorted.find((i) => !done.has(i.bookId));
+        const book = locked.find((b) => b.book_id === bookId);
+        if (!book) throw new NotFoundError("Книгу не знайдено", { bookId });
+        throw new InsufficientStockError("Недостатньо книг на складі", {
+          bookId, requested: quantity, available: book.stock_quantity,
         });
       }
+
+      const prices = new Map(updated.map((b) => [b.book_id, b.price]));
+
+      await tx.order_item.createMany({
+        data: sorted.map(({ bookId, quantity }) => ({
+          order_id: order.order_id,
+          book_id: bookId,
+          quantity,
+          price_at_purchase: prices.get(bookId),
+        })),
+      });
 
       return order.order_id;
     });

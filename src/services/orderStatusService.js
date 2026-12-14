@@ -39,18 +39,23 @@ export async function updateOrderStatus({ orderId, newStatus, expectedVersion })
     }
 
     if (newStatus === "Cancelled") {
-      const items = [...order.order_item].sort((a, b) => a.book_id - b.book_id);
-      for (const { book_id, quantity } of items) {
-        await tx.book.update({
-          where: { book_id },
-          data: {
-            stock_quantity: { increment: quantity },
-            version: { increment: 1 },
-          },
-        });
-      }
+      const bookIds = order.order_item.map((i) => i.book_id);
+      const quantities = order.order_item.map((i) => i.quantity);
+
+      await tx.$queryRaw`
+        SELECT book_id
+          FROM book
+         WHERE book_id = ANY(${bookIds}::int[])
+         ORDER BY book_id
+           FOR UPDATE`;
+
+      await tx.$executeRaw`
+        UPDATE book AS b
+           SET stock_quantity = b.stock_quantity + i.quantity,
+               version = b.version + 1
+          FROM unnest(${bookIds}::int[], ${quantities}::int[]) AS i(book_id, quantity)
+         WHERE b.book_id = i.book_id`;
     }
   });
-
   return getOrderWithDetails(orderId);
 }
