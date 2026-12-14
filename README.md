@@ -203,6 +203,30 @@ await getTopBooksByCategory({ limit: 3 });
 
 Опис запитів: [docs/queries.md](docs/queries.md). Опис схеми: [docs/schema.md](docs/schema.md).
 
+## HTTP API
+
+```bash
+docker compose up -d db
+npm run db:migrate
+npm run db:generate
+npm start
+```
+
+Сервер працює на `http://127.0.0.1:3000` (порт змінюється змінною `PORT`). Побудований на вбудованому `node:http`, без нових залежностей. Авторизації немає, тому за замовчуванням доступний лише з цього комп'ютера.
+Приклади запитів: [docs/api.http](docs/api.http).
+
+| Метод і шлях | Дія |
+|---|---|
+| `POST /customers`, `GET /customers`, `GET /customers/active`, `DELETE /customers/:id` | клієнти |
+| `POST /books`, `GET /books?query=`, `PATCH /books/:id`, `DELETE /books/:id` | книги |
+| `GET /books/:id/reviews`, `GET /categories/:id/books`, `GET /publishers/:id/books` | запити за каталогом |
+| `POST /orders`, `GET /orders`, `PATCH /orders/:id/status`, `PUT /orders/:id/items`, `DELETE /orders/:id` | замовлення |
+| `DELETE /addresses/:id` | адреси |
+| `GET /reports/revenue-by-category`, `/reports/customer-tiers`, `/reports/top-books`, `/reports/publisher-sales` | звіти |
+
+Помилки повертаються як `{ "error": { "code", "message", "details" } }`: `VALIDATION_ERROR` 400, `NOT_FOUND` 404,
+`CONFLICT` і `INSUFFICIENT_STOCK` 409, інші 500.
+
 ## Міграції
 
 Схема БД описана в `prisma/migrations/`. Застосована міграція не редагується: будь-яка зміна схеми йде новою міграцією й узгоджується в команді. `CHECK`-обмеження Prisma не моделює, тому вони записані прямо в SQL міграції.

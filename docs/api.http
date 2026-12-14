@@ -1,0 +1,61 @@
+# Для VS Code: розширення "REST Client", над запитом натиснути "Send Request".
+# Приклади розраховані на порожню базу й виконуються зверху вниз.
+# Категорію треба створити один раз напряму в базі (окремого сценарію для неї немає):
+# docker compose exec db psql -U app -d bookstore -c "INSERT INTO category (name_category) VALUES ('Databases');"
+@host = http://127.0.0.1:3000
+
+### 1. Реєстрація клієнта (повторний запит дасть 409 CONFLICT)
+POST {{host}}/customers
+Content-Type: application/json
+
+{"firstName":"Olena","lastName":"Koval","email":"olena@example.com","phone":"+380501112233",
+ "address":{"city":"Kyiv","street":"Khreshchatyk","building":"1"}}
+
+### 2. Додавання книги
+POST {{host}}/books
+Content-Type: application/json
+
+{"isbn":"978-1","title":"SQL Basics","publicationYear":2024,"price":250,"stockQuantity":5,
+ "publisherName":"TechPress","authors":[{"firstName":"Ivan","lastName":"Franko"}],"categoryIds":[1]}
+
+### 3. Пошук книг
+GET {{host}}/books?query=sql
+
+### 4. Редагування книги (version з відповіді пошуку)
+PATCH {{host}}/books/1
+Content-Type: application/json
+
+{"expectedVersion":1,"price":199.5}
+
+### 5. Замовлення
+POST {{host}}/orders
+Content-Type: application/json
+
+{"customerId":1,"shippingAddressId":1,"items":[{"bookId":1,"quantity":2}]}
+
+### 6. Відкат: нестача на складі (409)
+POST {{host}}/orders
+Content-Type: application/json
+
+{"customerId":1,"shippingAddressId":1,"items":[{"bookId":1,"quantity":100}]}
+
+### 7. Зміна складу замовлення
+PUT {{host}}/orders/1/items
+Content-Type: application/json
+
+{"items":[{"bookId":1,"quantity":1}]}
+
+### 8. Скасування (version замовлення після кроку 7 дорівнює 2)
+PATCH {{host}}/orders/1/status
+Content-Type: application/json
+
+{"newStatus":"Cancelled","expectedVersion":2}
+
+### 9. Видалення скасованого замовлення
+DELETE {{host}}/orders/1
+
+### 10. Видалення книги
+DELETE {{host}}/books/1
+
+### 11. Звіт
+GET {{host}}/reports/top-books?limit=3
